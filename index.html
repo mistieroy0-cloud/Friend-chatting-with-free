@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Friend - Premium Connect</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        :root { --ws-green: #25D366; --ws-dark: #075E54; --bg: #f0f2f5; --white: #ffffff; }
+        * { box-sizing: border-box; font-family: 'Poppins', sans-serif; margin: 0; padding: 0; }
+        body { background: var(--bg); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* --- Registration --- */
+        #login-screen { position: fixed; inset: 0; background: var(--white); z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        .login-card { width: 100%; max-width: 350px; text-align: center; }
+        .login-card i { font-size: 60px; color: var(--ws-green); margin-bottom: 20px; }
+        input { width: 100%; padding: 15px; border: 1px solid #ddd; border-radius: 10px; margin-bottom: 15px; font-size: 16px; outline: none; }
+        .btn-green { width: 100%; padding: 15px; background: var(--ws-green); color: white; border: none; border-radius: 10px; font-weight: 600; cursor: pointer; }
+
+        /* --- Header & Tabs --- */
+        .app-header { background: var(--ws-dark); color: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .timer-strip { background: #fff3cd; color: #856404; padding: 8px; text-align: center; font-size: 13px; font-weight: 600; }
+        
+        /* --- User List (WhatsApp Style) --- */
+        #main-app { display: none; flex: 1; flex-direction: column; overflow-y: auto; }
+        .user-item { background: var(--white); padding: 12px 15px; display: flex; align-items: center; border-bottom: 1px solid #eee; cursor: pointer; }
+        .user-item:active { background: #ebebeb; }
+        .profile-img { width: 55px; height: 55px; border-radius: 50%; margin-right: 15px; object-fit: cover; border: 1px solid #ddd; }
+        .user-details { flex: 1; }
+        .user-details h4 { font-size: 16px; font-weight: 600; }
+        .user-details p { font-size: 13px; color: #777; }
+        .call-icons i { color: var(--ws-dark); font-size: 20px; margin-left: 15px; }
+
+        /* --- Floating Action Button (Download) --- */
+        .download-btn { position: fixed; bottom: 20px; right: 20px; background: var(--ws-dark); color: white; padding: 12px 20px; border-radius: 30px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); text-decoration: none; font-size: 14px; font-weight: bold; z-index: 99; border:none; cursor:pointer;}
+
+        /* --- Call Screen --- */
+        #call-screen { display: none; position: fixed; inset: 0; background: #121b22; z-index: 5000; flex-direction: column; align-items: center; justify-content: space-around; color: white; }
+        .caller-info { text-align: center; }
+        .caller-info img { width: 120px; height: 120px; border-radius: 50%; margin-bottom: 20px; border: 3px solid var(--ws-green); }
+        .call-actions { display: flex; gap: 40px; }
+        .action-btn { width: 65px; height: 65px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 25px; border: none; cursor: pointer; color: white; }
+        .hangup { background: #ff3b30; transform: rotate(135deg); }
+        .mute { background: rgba(255,255,255,0.1); }
+
+        /* --- Support/Admin Chat Box --- */
+        #chat-window { display: none; position: fixed; inset: 0; background: #e5ddd5; z-index: 6000; flex-direction: column; }
+        .chat-header { background: var(--ws-dark); color: white; padding: 15px; display: flex; align-items: center; }
+        .chat-messages { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .msg { max-width: 80%; padding: 10px 15px; border-radius: 10px; font-size: 14px; position: relative; }
+        .msg.sent { background: #dcf8c6; align-self: flex-end; }
+        .msg.received { background: white; align-self: flex-start; }
+        .chat-input { background: #f0f0f0; padding: 10px; display: flex; gap: 10px; }
+
+        /* --- Admin Dashboard --- */
+        #admin-panel { display: none; position: fixed; inset: 0; background: white; z-index: 8000; padding: 20px; overflow-y: auto; }
+        .admin-user-card { background: #f9f9f9; padding: 15px; border-radius: 10px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #eee; }
+        .admin-btns button { padding: 5px 10px; margin-left: 5px; border: none; border-radius: 5px; cursor: pointer; font-size: 12px; color: white; }
+        .btn-del { background: #ff3b30; }
+        .btn-status { background: #007bff; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-card">
+            <i class="fab fa-whatsapp"></i>
+            <h2>Friend App</h2>
+            <p style="color:#666; margin-bottom: 20px;">আপনার নাম দিয়ে প্রোফাইল খুলুন</p>
+            <input type="text" id="username-in" placeholder="আপনার নাম...">
+            <button class="btn-green" onclick="startApp()">প্রবেশ করুন</button>
+        </div>
+    </div>
+
+    <div id="main-app">
+        <div class="app-header">
+            <h3>Friend</h3>
+            <div style="display: flex; gap: 20px;">
+                <i class="fas fa-search"></i>
+                <i class="fas fa-ellipsis-v" onclick="toggleAdminPrompt()"></i>
+            </div>
+        </div>
+        <div class="timer-strip" id="timer-val">ফ্রি ট্রায়াল বাকি: ২ ঘণ্টা ০০ মিনিট</div>
+        
+        <div id="user-list"></div>
+
+        <button class="download-btn" id="pwa-btn"><i class="fas fa-download"></i> Install App</button>
+        <button class="download-btn" style="right: auto; left: 20px; background: #55acee;" onclick="openChat()">
+            <i class="fas fa-headset"></i> Support
+        </button>
+    </div>
+
+    <div id="call-screen">
+        <div class="caller-info">
+            <img id="c-img" src="">
+            <h2 id="c-name">User Name</h2>
+            <p id="c-status">WhatsApp Audio Call...</p>
+        </div>
+        <div class="call-actions">
+            <button class="action-btn mute"><i class="fas fa-microphone-slash"></i></button>
+            <button class="action-btn hangup" onclick="endCall()"><i class="fas fa-phone"></i></button>
+            <button class="action-btn mute"><i class="fas fa-volume-up"></i></button>
+        </div>
+    </div>
+
+    <div id="chat-window">
+        <div class="chat-header">
+            <i class="fas fa-arrow-left" onclick="closeChat()" style="margin-right:15px;"></i>
+            <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" width="40">
+            <div style="margin-left: 10px;">
+                <b>Admin Support</b><br><small>Online</small>
+            </div>
+        </div>
+        <div class="chat-messages" id="chat-msgs">
+            <div class="msg received">হ্যালো! আপনাকে কিভাবে সাহায্য করতে পারি? এখান থেকে রিচার্জ বা আইডি অ্যাক্টিভেট করতে পারবেন।</div>
+        </div>
+        <div class="chat-input">
+            <input type="text" id="msg-in" placeholder="Type a message...">
+            <button class="btn-green" style="width: 60px;" onclick="sendMsg()"><i class="fas fa-paper-plane"></i></button>
+        </div>
+    </div>
+
+    <div id="admin-panel">
+        <div style="display:flex; justify-content: space-between; align-items:center; margin-bottom:20px;">
+            <h2>Admin Control</h2>
+            <button onclick="document.getElementById('admin-panel').style.display='none'">Close</button>
+        </div>
+        <div id="admin-user-list"></div>
+    </div>
+
+    <script>
+        // --- Firebase Config ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyATxne5IejhbvXQ4nRAI_ggfR1LzSrx1Fo",
+            authDomain: "sasta-bazaar-5a1f6.firebaseapp.com",
+            databaseURL: "https://sasta-bazaar-5a1f6-default-rtdb.firebaseio.com",
+            projectId: "sasta-bazaar-5a1f6",
+            storageBucket: "sasta-bazaar-5a1f6.firebasestorage.app",
+            messagingSenderId: "109171472455",
+            appId: "1:109171472455:web:e1a20952f4bcb56e0a5962"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let myData = null;
+        let myId = localStorage.getItem('friend_uid') || 'U' + Math.floor(Math.random()*100000);
+        localStorage.setItem('friend_uid', myId);
+
+        // --- Start App ---
+        function startApp() {
+            const name = document.getElementById('username-in').value;
+            if(!name) return alert("নাম লিখুন");
+            
+            const avatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${name}`;
+            myData = { id: myId, name: name, avatar: avatar, joined: Date.now(), status: 'active' };
+            
+            db.ref('users/' + myId).set(myData);
+            db.ref('users/' + myId).onDisconnect().remove();
+
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-app').style.display = 'flex';
+            
+            loadUsers();
+            startTimer();
+        }
+
+        // --- Load Users (WhatsApp Style) ---
+        function loadUsers() {
+            db.ref('users').on('value', snap => {
+                const list = document.getElementById('user-list');
+                const adminList = document.getElementById('admin-user-list');
+                list.innerHTML = '';
+                adminList.innerHTML = '';
+                
+                snap.forEach(child => {
+                    const u = child.val();
+                    if(u.id === myId) return;
+
+                    // App User UI
+                    list.innerHTML += `
+                        <div class="user-item" onclick="makeCall('${u.name}', '${u.avatar}')">
+                            <img src="${u.avatar}" class="profile-img">
+                            <div class="user-details">
+                                <h4>${u.name}</h4>
+                                <p>Online</p>
+                            </div>
+                            <div class="call-icons">
+                                <i class="fas fa-phone"></i>
+                                <i class="fas fa-video"></i>
+                            </div>
+                        </div>`;
+
+                    // Admin UI
+                    adminList.innerHTML += `
+                        <div class="admin-user-card">
+                            <div><b>${u.name}</b><br><small>${u.id}</small></div>
+                            <div class="admin-btns">
+                                <button class="btn-status" onclick="updateStatus('${u.id}', 'active')">Active</button>
+                                <button class="btn-status" style="background:orange" onclick="updateStatus('${u.id}', 'suspended')">Block</button>
+                                <button class="btn-del" onclick="deleteUser('${u.id}')">Delete</button>
+                            </div>
+                        </div>`;
+                });
+            });
+        }
+
+        // --- Timer & Subscription ---
+        function startTimer() {
+            setInterval(() => {
+                let diff = Date.now() - myData.joined;
+                let remaining = (2 * 60 * 60 * 1000) - diff;
+                if(remaining <= 0) {
+                    document.getElementById('timer-val').innerText = "সময় শেষ! আইডি সাসপেন্ড করা হয়েছে।";
+                    alert("আপনার ২ ঘণ্টার ট্রায়াল শেষ। সাপোর্টে কথা বলুন।");
+                    openChat();
+                } else {
+                    let m = Math.floor(remaining / 60000);
+                    document.getElementById('timer-val').innerText = `ফ্রি ট্রায়াল বাকি: ${Math.floor(m/60)} ঘণ্টা ${m%60} মিনিট`;
+                }
+            }, 30000);
+        }
+
+        // --- Calling ---
+        function makeCall(name, img) {
+            document.getElementById('call-screen').style.display = 'flex';
+            document.getElementById('c-name').innerText = name;
+            document.getElementById('c-img').src = img;
+            navigator.mediaDevices.getUserMedia({ audio: true }).then(() => {
+                console.log("Audio Connected");
+            });
+        }
+        function endCall() { document.getElementById('call-screen').style.display = 'none'; }
+
+        // --- Support Chat ---
+        function openChat() { document.getElementById('chat-window').style.display = 'flex'; }
+        function closeChat() { document.getElementById('chat-window').style.display = 'none'; }
+        function sendMsg() {
+            let val = document.getElementById('msg-in').value;
+            if(!val) return;
+            document.getElementById('chat-msgs').innerHTML += `<div class="msg sent">${val}</div>`;
+            document.getElementById('msg-in').value = '';
+        }
+
+        // --- Admin Controls ---
+        function toggleAdminPrompt() {
+            let p = prompt("অ্যাডমিন পাসওয়ার্ড দিন:");
+            if(p === "787648255") document.getElementById('admin-panel').style.display = 'block';
+        }
+        function deleteUser(id) { db.ref('users/' + id).remove(); }
+        function updateStatus(id, st) { db.ref('users/' + id).update({status: st}); }
+
+        // --- PWA Download ---
+        let defPrompt;
+        window.addEventListener('beforeinstallprompt', e => {
+            e.preventDefault();
+            defPrompt = e;
+            document.getElementById('pwa-btn').style.display = 'block';
+        });
+        document.getElementById('pwa-btn').onclick = () => {
+            if(defPrompt) defPrompt.prompt();
+        };
+    </script>
+</body>
+</html>
